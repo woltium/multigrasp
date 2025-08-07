@@ -1,0 +1,18 @@
+{
+    "right_base_link": [[28942,29762, 29750, 28754]], 
+
+    "right_index_thi_Link": [[9397,9418,11397,11412]],   
+    "right_index_sec_Link": [[671,650,1776,1756]], 
+
+    "right_middle_thi_Link": [[9397,9418,11397,11412]],   
+    "right_middle_sec_Link": [[671,650,1776,1756]], 
+
+    "right_ring_thi_Link": [[9397,9418,11397,11412]], 
+    "right_ring_sec_Link": [[671,650,1776,1756]], 
+
+    "right_pinky_thi_Link": [[9397,9418,11397,11412]], 
+    "right_pinky_sec_Link": [[671,650,1776,1756]], 
+
+    "right_thumb_thi_Link": [[9397,9418,11397,11412]],  
+    "right_thumb_sec_Link": [[671,650,1776,1756]]
+} 

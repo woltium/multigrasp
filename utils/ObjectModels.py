@@ -23,6 +23,14 @@ from utils.utils import *
 from utils.utils_3d import *
 from utils.visualize_plotly import *
 
+# 添加kaolin导入
+try:
+    from kaolin.metrics.trianglemesh import point_to_mesh_distance
+    from kaolin.ops.mesh import check_sign, index_vertices_by_faces, face_normals
+    KAOLIN_AVAILABLE = True
+except ImportError:
+    print("警告: Kaolin未安装，MeshModel功能将受限")
+    KAOLIN_AVAILABLE = False
 
 class ObjectModel(metaclass=ABCMeta):
     def __init__(self):
@@ -164,9 +172,10 @@ class SphereModel(ObjectModel):
 
 class ODFieldModel():
     def __init__(self, object_model, batch_size, num_pts=256, scale=1.0, device='cuda', signed=True):
-        self.device = device
         self.object_model = object_model
+        self.device = device
         self.num_pts = num_pts
+
         self.batch_size = batch_size
         # if dataset == "the" :
         self.sdfield = ODField().to(device)
@@ -176,14 +185,84 @@ class ODFieldModel():
         self.signed = signed
         self.scale = scale
         basedir="data/objects"
-        self.obj_names = json.load(open(os.path.join(basedir, "names.json"), 'r'))
-        meshpath = self.obj_names[object_model]
-        meshpath = os.path.join(basedir, meshpath)
-        self.data_dir = os.path.dirname(meshpath)
+        
+        # 检查是否是DRO物体格式 (contactdb/xxx 或 ycb/xxx)
+        if object_model.startswith(('contactdb/', 'ycb/')):
+            # 处理DRO物体格式
+            dro_base_path = "/home/woltim233/dro/data/data_urdf/object"
+            obj_parts = object_model.split('/')
+            obj_category = obj_parts[0]  # contactdb 或 ycb
+            obj_name = obj_parts[1]     # 具体物体名称
+            
+            # 构建物体目录路径
+            obj_dir = os.path.join(dro_base_path, obj_category, obj_name)
+            if not os.path.exists(obj_dir):
+                raise FileNotFoundError(f"DRO物体目录不存在: {obj_dir}")
+            
+            # 构建mesh文件路径
+            meshpath = os.path.join(obj_dir, f"{obj_name}.stl")
+            if not os.path.exists(meshpath):
+                raise FileNotFoundError(f"DRO物体STL文件不存在: {meshpath}")
+            
+            # 设置数据目录
+            self.data_dir = obj_dir
+            
+            print(f"加载DRO物体: {object_model}")
+            print(f"物体目录: {obj_dir}")
+            print(f"STL文件: {meshpath}")
+            
+        else:
+            # 原有的基于names.json的处理方式
+            names_json_path = os.path.join(basedir, "names.json")
+            if os.path.exists(names_json_path):
+                self.obj_names = json.load(open(names_json_path, 'r'))
+            else:
+                # 如果没有找到names.json，创建一个空字典
+                self.obj_names = {}
+            
+            # 检查物体名称是否在obj_names中
+            if object_model in self.obj_names:
+                meshpath = self.obj_names[object_model]
+                # 如果路径是绝对路径，直接使用；否则相对于basedir
+                if os.path.isabs(meshpath):
+                    meshpath = meshpath
+                else:
+                    meshpath = os.path.join(basedir, meshpath)
+                self.data_dir = os.path.dirname(meshpath)
+            else:
+                raise KeyError(f"Object model '{object_model}' not found in names.json. Available objects: {list(self.obj_names.keys())}")
+        
+        # 加载mesh
         self.mesh = tm.load_mesh(meshpath, force='mesh')
         
-        self.sdfield.load_state_dict(torch.load(os.path.join(self.data_dir, f"{'sdfield' if signed else 'udfield'}.pt")))
-        self.stable_rotations = torch.tensor(json.load(open(os.path.join(basedir, 'rotations_filtered.json'), 'r'))[object_model], dtype=torch.float32, device=self.device)
+        # 加载sdfield模型
+        sdfield_path = os.path.join(self.data_dir, f"{'sdfield' if signed else 'udfield'}.pt")
+        if os.path.exists(sdfield_path):
+            self.sdfield.load_state_dict(torch.load(sdfield_path))
+            print(f"成功加载场函数模型: {sdfield_path}")
+        else:
+            raise FileNotFoundError(f"SDF field model not found at {sdfield_path}")
+        
+        # 处理稳定旋转
+        if object_model.startswith(('contactdb/', 'ycb/')):
+            # 对于DRO物体，使用默认旋转（因为没有对应的rotations_filtered.json）
+            print(f"DRO物体 {object_model} 使用默认旋转")
+            self.stable_rotations = torch.tensor([[[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]], dtype=torch.float32, device=self.device)
+        else:
+            # 原有物体的旋转处理
+            rotations_file = os.path.join(basedir, 'rotations_filtered.json')
+            if os.path.exists(rotations_file):
+                rotations_data = json.load(open(rotations_file, 'r'))
+                if object_model in rotations_data:
+                    self.stable_rotations = torch.tensor(rotations_data[object_model], dtype=torch.float32, device=self.device)
+                else:
+                    # 如果没有找到特定物体的旋转，使用默认旋转
+                    print(f"警告: 未找到物体 {object_model} 的稳定旋转，使用默认旋转")
+                    self.stable_rotations = torch.tensor([[[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]], dtype=torch.float32, device=self.device)
+            else:
+                print(f"警告: 未找到旋转文件 {rotations_file}，使用默认旋转")
+                self.stable_rotations = torch.tensor([[[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]], dtype=torch.float32, device=self.device)
+        
         self.load_mesh(self.mesh)
         
         stable_rot_pts = torch.tensor(self.mesh.sample(1024)).float().to(self.device).unsqueeze(0).tile([self.stable_rotations.shape[0], 1, 1])
@@ -290,8 +369,8 @@ def get_object_model(object_model, batch_size, scale=1.0, device='cuda'):
    
 class MeshModel():
     def __init__(self, batch_size, object_model=None, num_pts=1024, obj_scale=1.0, device='cuda'):
-        from kaolin.metrics.trianglemesh import point_to_mesh_distance
-        from kaolin.ops.mesh import check_sign, index_vertices_by_faces, face_normals
+        if not KAOLIN_AVAILABLE:
+            raise ImportError("MeshModel需要Kaolin库支持，请安装kaolin")
         
         self.name = object_model
         self.device = device
@@ -300,11 +379,19 @@ class MeshModel():
         self.num_pts = num_pts
         self.obj_scale = obj_scale
 
-        basedir="data/objects"
-        self.obj_names = json.load(open(os.path.join(basedir, "names.json"), 'r'))
-        meshpath = self.obj_names[object_model]
-        meshpath = os.path.join(basedir, meshpath)
-        self.data_dir = os.path.dirname(meshpath)
+        # 检查是否为文件路径
+        if os.path.isfile(object_model):
+            # 直接使用文件路径
+            meshpath = object_model
+            self.data_dir = os.path.dirname(meshpath)
+        else:
+            # 使用预定义的物体名称
+            basedir="data/objects"
+            self.obj_names = json.load(open(os.path.join(basedir, "names.json"), 'r'))
+            meshpath = self.obj_names[object_model]
+            meshpath = os.path.join(basedir, meshpath)
+            self.data_dir = os.path.dirname(meshpath)
+        
         mesh = tm.load_mesh(meshpath, force='mesh')
         self.mesh = mesh
         self.load_mesh(mesh)

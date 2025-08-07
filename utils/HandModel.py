@@ -7,7 +7,7 @@ import pytorch_kinematics as pk
 import torch
 import transforms3d
 import trimesh as tm
-import urdf_parser_py.urdf as URDF_PARSER
+from pytorch_kinematics.urdf_parser_py.urdf import URDF as URDF_PARSER
 from pytorch3d import transforms
 from pytorch_kinematics.urdf_parser_py.urdf import (URDF, Box, Cylinder, Mesh,
                                                     Sphere)
@@ -27,7 +27,7 @@ class RoboticHand:
         self.hand_model = hand_model
         self.batch_size = batch_size
         self.robot = pk.build_chain_from_urdf(open(urdf_filename).read()).to(dtype=torch.float, device=self.device)
-        self.robot_full = URDF_PARSER.URDF.from_xml_file(urdf_filename)
+        self.robot_full = URDF_PARSER.from_xml_file(urdf_filename)
 
         self.joint_param_names = self.robot.get_joint_parameter_names()
         self.q_len = 9
@@ -76,7 +76,7 @@ class RoboticHand:
                 continue
             
             if type(link.visuals[0].geometry) == Mesh:
-                if hand_model == 'shadowhand' or hand_model == 'allegro' or hand_model == 'barrett' or hand_model == 'tonghand' or hand_model == 'tonghand_viz':
+                if hand_model == 'shadowhand' or hand_model == 'allegro' or hand_model == 'barrett' or hand_model == 'tonghand' or hand_model == 'tonghand_viz' or hand_model == 'gaiahand':
                     filename = link.visuals[0].geometry.filename.split('/')[-1]
                 else:
                     filename = link.visuals[0].geometry.filename
@@ -455,6 +455,11 @@ robotic_hand_files = {
     {
         "urdf_filepath": 'data/urdf/shadow_hand_description/shadowhand.urdf',
         "mesh_filepath": 'data/urdf/shadow_hand_description/meshes',
+    },
+    "gaiahand":
+    {
+        "urdf_filepath": 'data/urdf/gaia_hand_description/gaiahand.urdf',
+        "mesh_filepath": 'data/urdf/gaia_hand_description/meshes',
     }
 }
     

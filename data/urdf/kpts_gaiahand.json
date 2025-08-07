@@ -1,0 +1,13 @@
+{
+    "right_index_thi_Link": [[0, 0, 0], [0, 0, 0.04757]],
+    "right_index_sec_Link": [[0, 0, 0.04757]],
+    "right_middle_thi_Link": [[0, 0, 0], [0, 0, 0.04757]],
+    "right_middle_sec_Link": [[0, 0, 0.04757]],
+    "right_ring_thi_Link": [[0, 0, 0], [0, 0, 0.04757]],
+    "right_ring_sec_Link": [[0, 0, 0.04757]],
+    "right_pinky_thi_Link": [[0, 0, 0], [0, 0, 0.04757]],
+    "right_pinky_sec_Link": [[0, 0, 0.04757]],
+    "right_thumb_thi_Link": [[0, 0, 0.04757]], 
+    "right_thumb_sec_Link": [[0, 0, 0.04757]],
+    "right_base_link": [[0, -0.02, 0.02], [0, -0.02, 0.12], [0, 0.05, 0.02], [0, 0.05, 0.12]]
+} 

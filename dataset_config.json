@@ -1,0 +1,63 @@
+{
+    "dataset_configs": {
+        "small_test": {
+            "description": "小规模测试数据集",
+            "objects": ["duck", "cylinder", "cube"],
+            "seeds": [42, 123],
+            "batch_size": 512,
+            "max_objects": 2,
+            "min_objects": 1,
+            "n_contact": 3,
+            "max_physics": 3000,
+            "max_refine": 800
+        },
+        "medium_dataset": {
+            "description": "中等规模数据集",
+            "objects": ["bulb", "camera", "cube", "cylinder", "duck", "knob"],
+            "seeds": [42, 123, 456, 789],
+            "batch_size": 2048,
+            "max_objects": 3,
+            "min_objects": 1,
+            "n_contact": 3,
+            "max_physics": 6500,
+            "max_refine": 1500
+        },
+        "large_dataset": {
+            "description": "大规模完整数据集",
+            "objects": ["bulb", "camera", "cube", "cylinder", "duck", "knob", "mouse", "pear"],
+            "seeds": [42, 123, 456, 789, 1024, 2048, 4096, 8192],
+            "batch_size": 4096,
+            "max_objects": 3,
+            "min_objects": 1,
+            "n_contact": 3,
+            "max_physics": 6500,
+            "max_refine": 1500
+        },
+        "single_object_only": {
+            "description": "仅单物体抓取数据集",
+            "objects": null,
+            "seeds": [42, 123, 456],
+            "batch_size": 2048,
+            "single_objects": true,
+            "n_contact": 3,
+            "max_physics": 6500,
+            "max_refine": 1500
+        }
+    },
+    
+    "filter_thresholds": {
+        "fc_thres": 0.25,
+        "sd_thres": 0.005,
+        "pen_thres": 0.005,
+        "hp_thres": 0.1
+    },
+    
+    "hand_models": ["shadowhand", "gaiahand"],
+    
+    "output_formats": {
+        "save_meshes": true,
+        "save_visualizations": true,
+        "save_statistics": true,
+        "max_visualizations": 16
+    }
+} 

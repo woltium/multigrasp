@@ -1,4 +1,3 @@
-
 '''
 Author: Aiden Li
 Date: 2022-05-24 21:22:43
@@ -19,7 +18,7 @@ import torch
 import trimesh as tm
 from plotly import graph_objects as go
 from tqdm import tqdm, trange
-from hand_consts import get_contact_pool, contact_groups
+from gaia_hand_consts import get_contact_pool, contact_groups
 
 from utils.HandModel import get_hand_model
 from utils.ObjectModels import get_object_model
@@ -41,7 +40,7 @@ def parse_args():
 
     # Task settings - Hand
     parser.add_argument('--hand_model', default='shadowhand', type=str)
-    parser.add_argument('--n_contact', default=3, type=int)
+    parser.add_argument('--n_contact', default=1, type=int)
 
     # Task settings - Object
     parser.add_argument('--object_models', nargs='+', default=['knob', 'cylinder'], type=str)

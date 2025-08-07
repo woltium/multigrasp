@@ -2,15 +2,15 @@ torch==2.0.1
 torchvision
 loguru
 matplotlib
-numpy
+numpy==1.26.4
 open3d
 pandas
 Pillow
 plotly
 seaborn
-skimage
 tensorboardX
 tqdm==4.66.2
 transformations
 transforms3d
 trimesh
+scikit-image

@@ -25,14 +25,24 @@ from utils.visualize_plotly import plot_grasps, plot_mesh, plot_point_cloud, plo
 
 sns.set(rc={"figure.figsize": (16, 9)})
 os.environ['CUDA_VISIBLE_DEVICES'] = '0'
-os.environ['CUDA_LAUNCH_BLOCKING'] = '1'
+#os.environ['CUDA_LAUNCH_BLOCKING'] = '1'
 
 def accept(fc_loss, pen, surf_dist, hand_pri, v=False):
     fc_thres  = 0.25
     sd_thres  = 0.005
     pen_thres = 0.005
     hp_thres  = 0.1
-    
+    # fc_thres  = 0.85    # 调整力闭合阈值以适应数据范围 (0.8-0.81)
+    # sd_thres  = 0.02    # 增加表面距离阈值从0.005到0.02 (20mm)
+    # pen_thres = 0.02    # 增加穿透阈值从0.005到0.02 (20mm)
+    # hp_thres  = 50.0    # 调整手部优先级阈值以适应数据范围 (48.0)
+
+    print(f"过滤阈值设置:")
+    print(f"  fc_thres (力闭合): {fc_thres}")
+    print(f"  sd_thres (表面距离): {sd_thres}")
+    print(f"  pen_thres (穿透): {pen_thres}")
+    print(f"  hp_thres (手部优先级): {hp_thres}")
+
     surf_dist = surf_dist.mean(-1).max(-1)[0]
     fc_loss = fc_loss.max(dim=-1)[0]
     pen = pen.mean(dim=-1)
@@ -41,6 +51,12 @@ def accept(fc_loss, pen, surf_dist, hand_pri, v=False):
     sd_acc  = surf_dist < sd_thres
     pen_acc = pen       < pen_thres
     hp_acc  = hand_pri  < hp_thres
+
+    print(f"各指标通过统计:")
+    print(f"  fc_acc (力闭合通过): {fc_acc.float().sum().item()}/{len(fc_acc)} ({fc_acc.float().mean()*100:.1f}%)")
+    print(f"  sd_acc (表面距离通过): {sd_acc.float().sum().item()}/{len(sd_acc)} ({sd_acc.float().mean()*100:.1f}%)")
+    print(f"  pen_acc (穿透通过): {pen_acc.float().sum().item()}/{len(pen_acc)} ({pen_acc.float().mean()*100:.1f}%)")
+    print(f"  hp_acc (手部优先级通过): {hp_acc.float().sum().item()}/{len(hp_acc)} ({hp_acc.float().mean()*100:.1f}%)")
 
     accepted = fc_acc * pen_acc * sd_acc * hp_acc
     
@@ -64,7 +80,8 @@ if __name__ == "__main__":
     ds_tag = "GraspEm"
         
     paths = [
-        "synthesis/shadowhand/2024-03/07/23-50-59_duck+cylinder-seed_42-demo",
+        "./synthesis/gaiahand/2025-06/26/15-07-08_knob-seed_42-debug",
+        #"./synthesis/shadowhand/2024-03/07/23-50-59_duck+cylinder-seed_42-demo",
     ]
 
     paths = sorted(paths)
@@ -94,13 +111,19 @@ if __name__ == "__main__":
     total_acc = 0
         
     for path in tqdm(paths):
+        print(f"正在处理路径: {path}")
         with torch.no_grad():
             ckpt_path = os.path.join(path, "ckpt.pt")
+            print(f"检查checkpoint文件: {ckpt_path}")
             if not os.path.exists(ckpt_path):
+                print(f"警告: checkpoint文件不存在 - {ckpt_path}")
                 continue
             
+            print("开始加载数据...")
             uuids, args, q, cpi, cpw, physics_guide, hand_model, quantitative = load_from_snapshot(path=ckpt_path, batch_rec=False)
             n_objects = len(args.object_models)
+            print(f"加载完成，对象数量: {n_objects}")
+            print(f"抓取总数: {len(uuids)}")
             
             fc_error = quantitative['fc_loss']
             pen = quantitative['pen']
@@ -108,14 +131,22 @@ if __name__ == "__main__":
             hand_pri = quantitative['hand_pri']
             norm_ali = quantitative['norm_ali']
             
+            print(f"各指标的统计信息:")
+            print(f"  fc_loss - 形状: {fc_error.shape}, 范围: [{fc_error.min():.4f}, {fc_error.max():.4f}], 平均: {fc_error.mean():.4f}")
+            print(f"  pen - 形状: {pen.shape}, 范围: [{pen.min():.4f}, {pen.max():.4f}], 平均: {pen.mean():.4f}")
+            print(f"  surf_dist - 形状: {surf_dist.shape}, 范围: [{surf_dist.min():.4f}, {surf_dist.max():.4f}], 平均: {surf_dist.mean():.4f}")
+            print(f"  hand_pri - 形状: {hand_pri.shape}, 范围: [{hand_pri.min():.4f}, {hand_pri.max():.4f}], 平均: {hand_pri.mean():.4f}")
+            
             plt.figure()
             acc = accept(fc_error, pen, surf_dist, hand_pri)
             acc_idx = torch.where(acc)[0].long()
             plt.tight_layout()
             plt.savefig(os.path.join(path, "stat.png"))
+            print(f"统计图已保存到: {os.path.join(path, 'stat.png')}")
                     
             tqdm.write(f"Accepted { acc_idx.shape[0] } out of { acc.shape[0] } grasps from checkpoint { path }")
             if acc_idx.shape[0] == 0:
+                print(f"此路径下没有符合条件的抓取: {path}")
                 continue
             
             obj_names = [ obj.object_model for obj in physics_guide.object_models ]
@@ -164,6 +195,15 @@ if __name__ == "__main__":
             for l in locals():
                 del l
             torch.cuda.empty_cache()
+
+    if len(obj_transl_list) == 0:
+        print("没有找到符合条件的抓取。程序结束。")
+        print("可能的原因:")
+        print("1. checkpoint文件不存在或无法加载")
+        print("2. 过滤阈值太严格")
+        print("3. 数据质量问题")
+        print("请检查上面的调试信息来确定具体原因。")
+        exit(0)
 
     transls = torch.cat([torch.stack(transl, dim=1) for transl in obj_transl_list], dim=0)
     orients = torch.cat([torch.stack(orient, dim=1) for orient in obj_orient_list], dim=0)

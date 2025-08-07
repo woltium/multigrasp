@@ -4,4 +4,10 @@ archived
 hands
 *pycache*
 .vscode
-thirdparty/pytorch3d/
+thirdparty/
+pytorch3d/
+test_dro_dataset/
+simple_results/
+dataset_visualization/
+cub-2.1.0/
+dro_dataset/*
